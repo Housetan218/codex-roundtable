@@ -1,5 +1,7 @@
 import importlib
+import os
 import pathlib
+import subprocess
 import sys
 import tomllib
 import unittest
@@ -36,3 +38,26 @@ class PackageMetadataTest(unittest.TestCase):
             finally:
                 sys.path.pop(0)
             self.assertIsInstance(result, int)
+
+    def test_module_entrypoint_smoke(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        env = os.environ.copy()
+        existing = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = (
+            f"orchestrator:{existing}" if existing else "orchestrator"
+        )
+
+        result = subprocess.run(
+            [sys.executable, "-m", "codex_roundtable"],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertEqual(
+            result.returncode,
+            0,
+            msg=f"stdout={result.stdout!r} stderr={result.stderr!r}",
+        )
