@@ -38,8 +38,10 @@ class PathsTest(unittest.TestCase):
         from codex_roundtable.paths import (
             logs_dir,
             roundtable_home,
+            run_dir,
             run_log_path,
             runs_dir,
+            session_dir,
             session_log_path,
             session_state_path,
             sessions_dir,
@@ -59,6 +61,8 @@ class PathsTest(unittest.TestCase):
                     session_state_path("abc123"),
                     home / "sessions" / "abc123" / "session.json",
                 )
+                self.assertEqual(session_dir("abc123"), home / "sessions" / "abc123")
+                self.assertEqual(run_dir("abc123"), home / "runs" / "abc123")
                 self.assertEqual(
                     session_log_path("abc123"),
                     home / "logs" / "sessions" / "abc123.jsonl",
@@ -68,9 +72,21 @@ class PathsTest(unittest.TestCase):
                     home / "logs" / "runs" / "abc123" / "run-1.jsonl",
                 )
 
+    def test_path_helpers_reject_unsafe_segments(self) -> None:
+        from codex_roundtable.paths import run_dir, run_log_path, session_dir
+
+        invalid_values = ("", ".", "..", "a/b", r"a\b")
+        for value in invalid_values:
+            with self.assertRaises(ValueError):
+                session_dir(value)
+            with self.assertRaises(ValueError):
+                run_dir(value)
+            with self.assertRaises(ValueError):
+                run_log_path("safe-session", value)
+
 
 class LoggingUtilsTest(unittest.TestCase):
-    def test_append_jsonl_writes_exactly_one_line_per_event(self) -> None:
+    def test_append_jsonl_persists_full_line_with_short_writes(self) -> None:
         from codex_roundtable.logging_utils import append_jsonl
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -78,17 +94,24 @@ class LoggingUtilsTest(unittest.TestCase):
             event = {"event": "started", "seq": 1}
 
             real_write = os.write
+            write_calls = 0
+
+            def short_write(fd: int, data: bytes) -> int:
+                nonlocal write_calls
+                write_calls += 1
+                if write_calls == 1:
+                    first_chunk = max(1, len(data) // 2)
+                    return real_write(fd, data[:first_chunk])
+                return real_write(fd, data)
+
             with mock.patch(
                 "codex_roundtable.logging_utils.os.write",
                 autospec=True,
-                side_effect=real_write,
-            ) as write_mock:
+                side_effect=short_write,
+            ):
                 append_jsonl(log_path, event)
 
-            write_mock.assert_called_once()
-            _, payload = write_mock.call_args.args
-            self.assertIsInstance(payload, bytes)
-            self.assertTrue(payload.endswith(b"\n"))
+            self.assertGreaterEqual(write_calls, 2)
 
             lines = log_path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 1)

@@ -20,6 +20,11 @@ def append_jsonl(path: Path, event: dict[str, Any]) -> None:
     data = line.encode("utf-8")
     fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
     try:
-        os.write(fd, data)
+        remaining = memoryview(data)
+        while remaining:
+            written = os.write(fd, remaining)
+            if written <= 0:
+                raise OSError("failed to write log line")
+            remaining = remaining[written:]
     finally:
         os.close(fd)
