@@ -1,5 +1,6 @@
 import os
 import json
+import fcntl
 import tempfile
 import unittest
 from datetime import datetime
@@ -73,12 +74,19 @@ class PathsTest(unittest.TestCase):
                 )
 
     def test_path_helpers_reject_unsafe_segments(self) -> None:
-        from codex_roundtable.paths import run_dir, run_log_path, session_dir
+        from codex_roundtable.paths import (
+            run_dir,
+            run_log_path,
+            session_dir,
+            session_log_path,
+        )
 
         invalid_values = ("", ".", "..", "a/b", r"a\b")
         for value in invalid_values:
             with self.assertRaises(ValueError):
                 session_dir(value)
+            with self.assertRaises(ValueError):
+                session_log_path(value)
             with self.assertRaises(ValueError):
                 run_dir(value)
             with self.assertRaises(ValueError):
@@ -104,14 +112,31 @@ class LoggingUtilsTest(unittest.TestCase):
                     return real_write(fd, data[:first_chunk])
                 return real_write(fd, data)
 
+            flock_calls: list[int] = []
+
+            def fake_flock(_fd: int, op: int) -> None:
+                flock_calls.append(op)
+
             with mock.patch(
-                "codex_roundtable.logging_utils.os.write",
+                "codex_roundtable.logging_utils.fcntl.flock",
                 autospec=True,
-                side_effect=short_write,
+                side_effect=fake_flock,
             ):
-                append_jsonl(log_path, event)
+                with mock.patch(
+                    "codex_roundtable.logging_utils.os.write",
+                    autospec=True,
+                    side_effect=short_write,
+                ):
+                    append_jsonl(log_path, event)
 
             self.assertGreaterEqual(write_calls, 2)
+            self.assertEqual(
+                flock_calls,
+                [
+                    fcntl.LOCK_EX,
+                    fcntl.LOCK_UN,
+                ],
+            )
 
             lines = log_path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 1)
@@ -176,6 +201,7 @@ class ModelsAndErrorsTest(unittest.TestCase):
             RoundtableAllParticipantsFailedError,
             RoundtableInvalidArgumentsError,
             RoundtableLockConflictError,
+            RoundtableError,
             RoundtableStateCorruptionError,
             RoundtableTimeoutError,
             exit_code_for_error,
@@ -198,4 +224,5 @@ class ModelsAndErrorsTest(unittest.TestCase):
             exit_code_for_error(RoundtableAllParticipantsFailedError()),
             EXIT_ALL_PARTICIPANTS_FAILED,
         )
+        self.assertEqual(exit_code_for_error(RoundtableError("boom")), EXIT_RUNTIME_ERROR)
         self.assertEqual(exit_code_for_error(Exception("boom")), EXIT_RUNTIME_ERROR)
