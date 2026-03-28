@@ -3,8 +3,10 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import tomllib
 import unittest
+import venv
 
 
 class PackageMetadataTest(unittest.TestCase):
@@ -43,8 +45,11 @@ class PackageMetadataTest(unittest.TestCase):
         root = pathlib.Path(__file__).resolve().parents[1]
         env = os.environ.copy()
         existing = env.get("PYTHONPATH")
+        orchestrator_path = str(root / "orchestrator")
         env["PYTHONPATH"] = (
-            f"orchestrator:{existing}" if existing else "orchestrator"
+            f"{orchestrator_path}{os.pathsep}{existing}"
+            if existing
+            else orchestrator_path
         )
 
         result = subprocess.run(
@@ -61,3 +66,54 @@ class PackageMetadataTest(unittest.TestCase):
             0,
             msg=f"stdout={result.stdout!r} stderr={result.stderr!r}",
         )
+
+    def test_editable_install_entrypoint_smoke(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            venv_path = pathlib.Path(tmpdir) / ".venv"
+            venv.EnvBuilder(with_pip=True).create(venv_path)
+
+            bin_dir = venv_path / ("Scripts" if os.name == "nt" else "bin")
+            python_bin = bin_dir / ("python.exe" if os.name == "nt" else "python")
+            script_bin = bin_dir / (
+                "codex-roundtable.exe" if os.name == "nt" else "codex-roundtable"
+            )
+
+            install = subprocess.run(
+                [str(python_bin), "-m", "pip", "install", "-e", str(root)],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                install.returncode,
+                0,
+                msg=f"stdout={install.stdout!r} stderr={install.stderr!r}",
+            )
+
+            module_run = subprocess.run(
+                [str(python_bin), "-m", "codex_roundtable"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                module_run.returncode,
+                0,
+                msg=f"stdout={module_run.stdout!r} stderr={module_run.stderr!r}",
+            )
+
+            script_run = subprocess.run(
+                [str(script_bin)],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                script_run.returncode,
+                0,
+                msg=f"stdout={script_run.stdout!r} stderr={script_run.stderr!r}",
+            )
