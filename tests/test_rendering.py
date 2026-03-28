@@ -8,17 +8,23 @@ class RenderingTest(unittest.TestCase):
         artifact = {
             "topic": "Should we split the API package?",
             "status": "ok",
-            "participants": [
+            "participants": ["claude", "opencode"],
+            "rounds": [
                 {
-                    "participant_id": "claude",
-                    "status": "success",
-                    "response": "Prefer additive migration with compatibility shims.",
-                },
-                {
-                    "participant_id": "opencode",
-                    "status": "success",
-                    "response": "Stage rollout and monitor migration blast radius.",
-                },
+                    "round_index": 1,
+                    "responses": [
+                        {
+                            "participant_id": "claude",
+                            "status": "success",
+                            "response": "Prefer additive migration with compatibility shims.",
+                        },
+                        {
+                            "participant_id": "opencode",
+                            "status": "success",
+                            "response": "Stage rollout and monitor migration blast radius.",
+                        },
+                    ],
+                }
             ],
             "synthesis": {
                 "consensus": ["Use staged rollout with explicit checkpoints."],
@@ -33,6 +39,10 @@ class RenderingTest(unittest.TestCase):
 
         self.assertIn("# Codex Roundtable Artifact", markdown)
         self.assertIn("**Topic:** Should we split the API package?", markdown)
+        self.assertIn("- claude", markdown)
+        self.assertIn("- opencode", markdown)
+        self.assertIn("### claude", markdown)
+        self.assertIn("### opencode", markdown)
         self.assertIn("## Consensus", markdown)
         self.assertIn("## Disagreements", markdown)
         self.assertIn("Proceed with split after adding telemetry gates.", markdown)
@@ -44,17 +54,23 @@ class RenderingTest(unittest.TestCase):
         artifact = {
             "topic": "Should we split the API package?",
             "status": "failed",
-            "participants": [
+            "participants": ["claude", "opencode"],
+            "rounds": [
                 {
-                    "participant_id": "claude",
-                    "status": "error",
-                    "response": "",
-                },
-                {
-                    "participant_id": "opencode",
-                    "status": "timeout",
-                    "response": "",
-                },
+                    "round_index": 1,
+                    "responses": [
+                        {
+                            "participant_id": "claude",
+                            "status": "error",
+                            "response": "",
+                        },
+                        {
+                            "participant_id": "opencode",
+                            "status": "timeout",
+                            "response": "",
+                        },
+                    ],
+                }
             ],
         }
 
@@ -70,9 +86,15 @@ class RenderingTest(unittest.TestCase):
         artifact = {
             "topic": "Should we split the API package?",
             "status": "degraded",
-            "participants": [
-                {"participant_id": "claude", "status": "success", "response": "A"},
-                {"participant_id": "opencode", "status": "error", "response": ""},
+            "participants": ["claude", "opencode"],
+            "rounds": [
+                {
+                    "round_index": 1,
+                    "responses": [
+                        {"participant_id": "claude", "status": "success", "response": "A"},
+                        {"participant_id": "opencode", "status": "error", "response": ""},
+                    ],
+                }
             ],
             "synthesis": {
                 "consensus": [],
@@ -97,9 +119,15 @@ class RenderingTest(unittest.TestCase):
         artifact = {
             "topic": "Should we split the API package?",
             "status": "failed",
-            "participants": [
-                {"participant_id": "claude", "status": "error", "response": ""},
-                {"participant_id": "opencode", "status": "timeout", "response": ""},
+            "participants": ["claude", "opencode"],
+            "rounds": [
+                {
+                    "round_index": 1,
+                    "responses": [
+                        {"participant_id": "claude", "status": "error", "response": ""},
+                        {"participant_id": "opencode", "status": "timeout", "response": ""},
+                    ],
+                }
             ],
         }
 

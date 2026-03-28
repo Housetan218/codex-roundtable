@@ -8,7 +8,8 @@ def render_artifact_markdown(artifact: dict[str, Any]) -> str:
     """Render a run artifact dictionary into deterministic markdown."""
     topic = _string_field(artifact, "topic", fallback="(unknown topic)")
     status = _string_field(artifact, "status", fallback="unknown")
-    participants = _participants(artifact)
+    participant_ids = _participant_ids(artifact)
+    responses = _responses(artifact)
     synthesis = artifact.get("synthesis")
 
     lines: list[str] = [
@@ -19,19 +20,17 @@ def render_artifact_markdown(artifact: dict[str, Any]) -> str:
         "",
         "## Participants",
     ]
-    if participants:
-        for participant in participants:
-            participant_id = _string_field(participant, "participant_id", fallback="unknown")
-            participant_status = _string_field(participant, "status", fallback="unknown")
-            lines.append(f"- {participant_id} ({participant_status})")
+    if participant_ids:
+        for participant_id in participant_ids:
+            lines.append(f"- {participant_id}")
     else:
         lines.append("- None")
 
     lines.extend(["", "## Round Responses"])
-    if participants:
-        for participant in participants:
-            participant_id = _string_field(participant, "participant_id", fallback="unknown")
-            response = _string_field(participant, "response", fallback="(no response)")
+    if responses:
+        for response_payload in responses:
+            participant_id = _string_field(response_payload, "participant_id", fallback="unknown")
+            response = _string_field(response_payload, "response", fallback="(no response)")
             if not response.strip():
                 response = "(no response)"
             lines.extend([f"### {participant_id}", response, ""])
@@ -72,8 +71,8 @@ def render_artifact_stdout_summary(artifact: dict[str, Any]) -> str:
     """Render a concise single-line stdout summary for a run artifact."""
     topic = _string_field(artifact, "topic", fallback="(unknown topic)")
     status = _string_field(artifact, "status", fallback="unknown")
-    participants = _participants(artifact)
-    status_counts = Counter(_string_field(item, "status", fallback="unknown") for item in participants)
+    responses = _responses(artifact)
+    status_counts = Counter(_string_field(item, "status", fallback="unknown") for item in responses)
 
     if status == "failed":
         return (
@@ -95,15 +94,48 @@ def render_artifact_stdout_summary(artifact: dict[str, Any]) -> str:
     return f"topic={topic} status={status} {counts_fragment}"
 
 
-def _participants(artifact: dict[str, Any]) -> list[dict[str, Any]]:
+def _participant_ids(artifact: dict[str, Any]) -> list[str]:
     raw_participants = artifact.get("participants")
     if not isinstance(raw_participants, list):
         return []
-    participants: list[dict[str, Any]] = []
+    participant_ids: list[str] = []
+    for item in raw_participants:
+        if isinstance(item, str):
+            participant_id = item.strip()
+        elif isinstance(item, dict):
+            participant_id = _string_field(item, "participant_id", fallback="")
+        else:
+            participant_id = ""
+        if participant_id:
+            participant_ids.append(participant_id)
+    return participant_ids
+
+
+def _responses(artifact: dict[str, Any]) -> list[dict[str, Any]]:
+    rounds = artifact.get("rounds")
+    if isinstance(rounds, list):
+        responses: list[dict[str, Any]] = []
+        for round_payload in rounds:
+            if not isinstance(round_payload, dict):
+                continue
+            round_responses = round_payload.get("responses")
+            if not isinstance(round_responses, list):
+                continue
+            for item in round_responses:
+                if isinstance(item, dict):
+                    responses.append(item)
+        if responses:
+            return responses
+
+    # Backward compatibility for older artifact shape where participants held response payloads.
+    raw_participants = artifact.get("participants")
+    if not isinstance(raw_participants, list):
+        return []
+    responses = []
     for item in raw_participants:
         if isinstance(item, dict):
-            participants.append(item)
-    return participants
+            responses.append(item)
+    return responses
 
 
 def _render_list(value: Any) -> list[str]:
