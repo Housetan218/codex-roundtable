@@ -11,18 +11,22 @@ class ParticipantAdaptersTest(unittest.TestCase):
             prompt="hello",
             workspace_root="/tmp/workspace",
             thread_name="thread-1",
+            timeout_seconds=30,
         )
 
         self.assertEqual(
             command,
             [
                 "codex2claude",
-                "--workspace-root",
-                "/tmp/workspace",
+                "ask",
                 "--prompt",
                 "hello",
-                "--thread-name",
+                "--workspace",
+                "/tmp/workspace",
+                "--thread",
                 "thread-1",
+                "--timeout",
+                "30",
             ],
         )
 
@@ -33,16 +37,20 @@ class ParticipantAdaptersTest(unittest.TestCase):
             prompt="hello",
             workspace_root="/tmp/workspace",
             thread_name=None,
+            timeout_seconds=11,
         )
 
         self.assertEqual(
             command,
             [
                 "codex2opencode",
-                "--workspace-root",
-                "/tmp/workspace",
+                "ask",
                 "--prompt",
                 "hello",
+                "--workspace",
+                "/tmp/workspace",
+                "--timeout",
+                "11",
             ],
         )
 
@@ -70,12 +78,15 @@ class ParticipantAdaptersTest(unittest.TestCase):
         run_mock.assert_called_once_with(
             [
                 "codex2claude",
-                "--workspace-root",
-                "/tmp/workspace",
+                "ask",
                 "--prompt",
                 "hi",
-                "--thread-name",
+                "--workspace",
+                "/tmp/workspace",
+                "--thread",
                 "thread-1",
+                "--timeout",
+                "13",
             ],
             capture_output=True,
             check=False,
@@ -107,10 +118,13 @@ class ParticipantAdaptersTest(unittest.TestCase):
         run_mock.assert_called_once_with(
             [
                 "codex2opencode",
-                "--workspace-root",
-                "/tmp/workspace",
+                "ask",
                 "--prompt",
                 "hello",
+                "--workspace",
+                "/tmp/workspace",
+                "--timeout",
+                "7",
             ],
             capture_output=True,
             check=False,

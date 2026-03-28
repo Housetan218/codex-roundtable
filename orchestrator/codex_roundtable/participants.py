@@ -4,34 +4,48 @@ from collections.abc import Callable
 import subprocess
 import time
 
-CommandBuilder = Callable[[str, str, str | None], list[str]]
+CommandBuilder = Callable[[str, str, str | None, int], list[str]]
 
 
-def build_claude_command(prompt: str, workspace_root: str, thread_name: str | None) -> list[str]:
+def build_claude_command(
+    prompt: str,
+    workspace_root: str,
+    thread_name: str | None,
+    timeout_seconds: int,
+) -> list[str]:
     """Build a CLI command for invoking Claude through an external adapter."""
     command = [
         "codex2claude",
-        "--workspace-root",
-        workspace_root,
+        "ask",
         "--prompt",
         prompt,
+        "--workspace",
+        workspace_root,
     ]
     if thread_name:
-        command.extend(["--thread-name", thread_name])
+        command.extend(["--thread", thread_name])
+    command.extend(["--timeout", str(timeout_seconds)])
     return command
 
 
-def build_opencode_command(prompt: str, workspace_root: str, thread_name: str | None) -> list[str]:
+def build_opencode_command(
+    prompt: str,
+    workspace_root: str,
+    thread_name: str | None,
+    timeout_seconds: int,
+) -> list[str]:
     """Build a CLI command for invoking OpenCode through an external adapter."""
     command = [
         "codex2opencode",
-        "--workspace-root",
-        workspace_root,
+        "ask",
         "--prompt",
         prompt,
+        "--workspace",
+        workspace_root,
     ]
     if thread_name:
-        command.extend(["--thread-name", thread_name])
+        command.extend(["--thread", thread_name])
+    command.extend(["--timeout", str(timeout_seconds)])
     return command
 
 
@@ -78,7 +92,7 @@ def invoke_participant(
             "error_detail": f"Invalid participant configuration for: {participant_id}",
         }
     effective_thread_name = thread_name if metadata["supports_threads"] else None
-    command = command_builder(prompt, workspace_root, effective_thread_name)
+    command = command_builder(prompt, workspace_root, effective_thread_name, timeout_seconds)
 
     try:
         completed = subprocess.run(
