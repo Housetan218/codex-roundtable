@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codex-roundtable"
+version = "0.1.0"
+description = "Local multi-participant discussion orchestrator for Codex"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+codex-roundtable = "codex_roundtable.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "orchestrator"}
+
+[tool.setuptools.packages.find]
+where = ["orchestrator"]
