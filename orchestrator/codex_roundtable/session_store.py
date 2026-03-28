@@ -121,12 +121,13 @@ def save_run_artifact(path: Path, artifact: RoundtableRunArtifact) -> None:
 def load_run_artifact(path: Path) -> RoundtableRunArtifact:
     data = _load_json(path)
     try:
+        _require_str(data["json_path"], "json_path", path)
         return RoundtableRunArtifact(
             session_key=_require_str(data["session_key"], "session_key", path),
             run_id=_require_str(data["run_id"], "run_id", path),
             created_at=_require_str(data["created_at"], "created_at", path),
             markdown_path=_require_str(data["markdown_path"], "markdown_path", path),
-            json_path=_require_str(data["json_path"], "json_path", path),
+            json_path=str(path),
         )
     except (KeyError, TypeError) as exc:
         raise RoundtableStateCorruptionError(

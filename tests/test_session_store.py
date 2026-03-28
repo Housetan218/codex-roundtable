@@ -168,6 +168,26 @@ class SessionStoreTest(unittest.TestCase):
             with self.assertRaises(RoundtableStateCorruptionError):
                 load_run_artifact(path)
 
+    def test_load_run_artifact_normalizes_json_path_to_source_path(self) -> None:
+        from codex_roundtable.session_store import load_run_artifact
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "run.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "session_key": "abc",
+                        "run_id": "run-1",
+                        "created_at": "2026-03-28T00:00:00Z",
+                        "markdown_path": "/tmp/project/runs/run-1.md",
+                        "json_path": "/mismatched/from-disk.json",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = load_run_artifact(path)
+            self.assertEqual(loaded.json_path, str(path))
+
     def test_session_malformed_participant_binding_raises_state_corruption_error(
         self,
     ) -> None:
