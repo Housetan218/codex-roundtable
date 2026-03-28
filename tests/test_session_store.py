@@ -45,6 +45,9 @@ class SessionStoreTest(unittest.TestCase):
                 json_path="contradicting-input-path.json",
             )
             save_run_artifact(path, artifact)
+            self.assertEqual(artifact.json_path, str(path))
+            on_disk = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(on_disk["json_path"], str(path))
             loaded = load_run_artifact(path)
             self.assertEqual(
                 loaded,
