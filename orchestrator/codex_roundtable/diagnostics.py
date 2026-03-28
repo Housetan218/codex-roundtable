@@ -25,7 +25,7 @@ def collect_doctor_payload(
         participant_payload[participant_id]["status"] == "ok"
         for participant_id in sorted(participant_payload.keys())
     )
-    session_ok = session_payload["status"] in {"ok", "skipped"}
+    session_ok = session_payload["status"] in {"ok", "missing", "skipped"}
     ok = bool(home_payload["ok"]) and all_participants_ok and session_ok
     return {
         "ok": ok,
@@ -98,7 +98,7 @@ def _check_session_state(
     state_path = paths.session_state_path(session_key)
     if not state_path.exists():
         return {
-            "status": "error",
+            "status": "missing",
             "session_key": session_key,
             "path": str(state_path),
             "error": "session state missing",

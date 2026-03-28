@@ -119,6 +119,44 @@ class AdminCommandsTest(unittest.TestCase):
         self.assertEqual(payload["session_key"], session_key)
         self.assertEqual(stderr.getvalue(), "")
 
+    def test_doctor_treats_missing_session_state_as_nonfatal(self) -> None:
+        from codex_roundtable.cli import main
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workspace = Path(temp_dir) / "workspace"
+            workspace.mkdir(parents=True, exist_ok=True)
+            state_root = Path(temp_dir) / "state"
+            state_root.mkdir(parents=True, exist_ok=True)
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            which_values = {
+                "codex2claude": "/usr/bin/codex2claude",
+                "codex2opencode": "/usr/bin/codex2opencode",
+            }
+            with mock.patch.dict(
+                os.environ,
+                {"CODEX_ROUNDTABLE_HOME": str(state_root)},
+                clear=False,
+            ), mock.patch(
+                "codex_roundtable.diagnostics.shutil.which",
+                side_effect=lambda name: which_values.get(name),
+            ), mock.patch("sys.stdout", stdout), mock.patch("sys.stderr", stderr):
+                exit_code = main(
+                    [
+                        "doctor",
+                        "--workspace",
+                        str(workspace),
+                        "--session",
+                        "new-session",
+                    ]
+                )
+
+        self.assertEqual(exit_code, 0)
+        payload = json.loads(stdout.getvalue())
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["session_state"]["status"], "missing")
+        self.assertEqual(stderr.getvalue(), "")
+
     def test_show_prints_json_artifact_content(self) -> None:
         from codex_roundtable.cli import main
         from codex_roundtable.paths import run_json_artifact_path

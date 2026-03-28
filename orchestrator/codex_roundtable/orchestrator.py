@@ -33,7 +33,10 @@ def run_discussion(
     timeout_seconds: int = 60,
 ) -> dict[str, Any]:
     """Run a single discussion round and persist artifact/session state."""
-    workspace_root = str(Path(workspace).expanduser().resolve())
+    workspace_path = Path(workspace).expanduser().resolve()
+    if not workspace_path.exists():
+        raise RoundtableInvalidArgumentsError(f"workspace does not exist: {workspace}")
+    workspace_root = str(workspace_path)
     participant_ids = _resolve_participants(participants)
     session_key = _derive_session_key(workspace_root, session_name)
 
@@ -71,12 +74,15 @@ def run_discussion(
         json_path = paths.run_json_artifact_path(session_key, run_id)
         markdown_path = paths.run_markdown_artifact_path(session_key, run_id)
         artifact: dict[str, Any] = {
+            "version": "1.0",
             "session_key": session_key,
             "session_name": session_name,
             "workspace_root": workspace_root,
             "topic": topic,
             "run_id": run_id,
+            "moderator": "codex",
             "created_at": started_at,
+            "started_at": started_at,
             "participants": participant_ids,
             "rounds": [
                 {
@@ -93,9 +99,13 @@ def run_discussion(
             artifact["synthesis"] = moderator.synthesize_successful_responses(successful)
         else:
             artifact["status"] = "failed"
+        artifact["metadata"] = {
+            "degraded": artifact["status"] != "ok",
+        }
 
-        _write_artifact_files(artifact, json_path=json_path, markdown_path=markdown_path)
         finished_at = utc_now()
+        artifact["ended_at"] = finished_at
+        _write_artifact_files(artifact, json_path=json_path, markdown_path=markdown_path)
         _update_bindings(session, participant_ids, finished_at)
         save_session(paths.session_state_path(session_key), session)
 
@@ -253,12 +263,24 @@ def _normalize_response_payload(
             "duration_ms": 0,
             "error_detail": "participant returned malformed payload",
         }
+    status = _coerce_text(payload.get("status"), fallback="error")
+    response = _coerce_optional_text(payload.get("response"))
+    error_detail = _coerce_optional_text(payload.get("error_detail"))
+    duration_ms = _coerce_int(payload.get("duration_ms"))
+    if status == "success" and response is None:
+        return {
+            "participant_id": str(payload.get("participant_id", participant_id)),
+            "status": "error",
+            "response": None,
+            "duration_ms": duration_ms,
+            "error_detail": "participant returned malformed success payload",
+        }
     return {
         "participant_id": str(payload.get("participant_id", participant_id)),
-        "status": str(payload.get("status", "error")),
-        "response": payload.get("response"),
-        "duration_ms": int(payload.get("duration_ms", 0)),
-        "error_detail": payload.get("error_detail"),
+        "status": status,
+        "response": response,
+        "duration_ms": duration_ms,
+        "error_detail": error_detail,
     }
 
 
@@ -295,3 +317,22 @@ def _update_bindings(
         if binding.thread_name is None and _supports_threads(participant_id):
             binding.thread_name = _default_thread_name(session.session_key, participant_id)
     session.last_used_at = timestamp
+
+
+def _coerce_optional_text(value: object) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _coerce_text(value: object, fallback: str) -> str:
+    text = _coerce_optional_text(value)
+    return text if text is not None else fallback
+
+
+def _coerce_int(value: object) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0

@@ -91,7 +91,7 @@ class ParticipantAdaptersTest(unittest.TestCase):
             capture_output=True,
             check=False,
             text=False,
-            timeout=13,
+            timeout=18,
         )
 
     def test_invoke_participant_opencode_run_contract_without_thread(self) -> None:
@@ -129,7 +129,7 @@ class ParticipantAdaptersTest(unittest.TestCase):
             capture_output=True,
             check=False,
             text=False,
-            timeout=7,
+            timeout=12,
         )
 
     def test_invoke_participant_unsupported_participant_id(self) -> None:

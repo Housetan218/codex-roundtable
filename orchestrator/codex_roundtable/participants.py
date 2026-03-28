@@ -5,6 +5,7 @@ import subprocess
 import time
 
 CommandBuilder = Callable[[str, str, str | None, int], list[str]]
+PROCESS_TIMEOUT_GRACE_SECONDS = 5
 
 
 def build_claude_command(
@@ -100,7 +101,7 @@ def invoke_participant(
             capture_output=True,
             check=False,
             text=False,
-            timeout=timeout_seconds,
+            timeout=timeout_seconds + PROCESS_TIMEOUT_GRACE_SECONDS,
         )
     except subprocess.TimeoutExpired:
         finished = time.monotonic()

@@ -43,6 +43,12 @@ class DiscussFlowMockTest(unittest.TestCase):
                     )
 
                 self.assertEqual(artifact["status"], "ok")
+                self.assertEqual(artifact["version"], "1.0")
+                self.assertEqual(artifact["moderator"], "codex")
+                self.assertIn("started_at", artifact)
+                self.assertIn("ended_at", artifact)
+                self.assertIn("metadata", artifact)
+                self.assertFalse(artifact["metadata"]["degraded"])
                 self.assertEqual(artifact["participants"], ["claude", "opencode"])
                 self.assertIn("synthesis", artifact)
                 self.assertIn("rounds", artifact)
@@ -56,6 +62,11 @@ class DiscussFlowMockTest(unittest.TestCase):
                 self.assertTrue(markdown_path.exists())
 
                 persisted = json.loads(json_path.read_text(encoding="utf-8"))
+                self.assertEqual(persisted["version"], "1.0")
+                self.assertEqual(persisted["moderator"], "codex")
+                self.assertIn("started_at", persisted)
+                self.assertIn("ended_at", persisted)
+                self.assertFalse(persisted["metadata"]["degraded"])
                 self.assertEqual(persisted["status"], "ok")
                 self.assertIn("synthesis", persisted)
 
@@ -95,6 +106,7 @@ class DiscussFlowMockTest(unittest.TestCase):
                     )
 
         self.assertEqual(artifact["status"], "degraded")
+        self.assertTrue(artifact["metadata"]["degraded"])
         self.assertIn("synthesis", artifact)
         self.assertEqual(artifact["participants"], ["claude", "opencode"])
         responses = artifact["rounds"][0]["responses"]
