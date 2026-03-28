@@ -18,7 +18,7 @@ class RoundtableSession:
     workspace_root: str
     session_name: str
     created_at: str
-    last_used_at: str
+    last_used_at: str | None
     participant_bindings: list[ParticipantBinding] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:

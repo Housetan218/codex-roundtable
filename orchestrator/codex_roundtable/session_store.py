@@ -105,7 +105,7 @@ def load_session(path: Path) -> RoundtableSession:
             workspace_root=_require_str(data["workspace_root"], "workspace_root", path),
             session_name=_require_str(data["session_name"], "session_name", path),
             created_at=_require_str(data["created_at"], "created_at", path),
-            last_used_at=_require_str(data["last_used_at"], "last_used_at", path),
+            last_used_at=_require_optional_str(data["last_used_at"], "last_used_at", path),
             participant_bindings=participant_bindings,
         )
     except (KeyError, TypeError) as exc:

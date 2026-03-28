@@ -41,6 +41,24 @@ class SessionStoreTest(unittest.TestCase):
             self.assertEqual(loaded.run_id, "run-1")
             self.assertTrue(path.exists())
 
+    def test_session_state_roundtrip_with_nullable_last_used_at(self) -> None:
+        from codex_roundtable.models import RoundtableSession
+        from codex_roundtable.session_store import load_session, save_session
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "session.json"
+            state = RoundtableSession(
+                session_key="abc",
+                workspace_root="/tmp/project",
+                session_name="design",
+                created_at="2026-03-28T00:00:00Z",
+                last_used_at=None,
+                participant_bindings=[],
+            )
+            save_session(path, state)
+            loaded = load_session(path)
+            self.assertIsNone(loaded.last_used_at)
+
     def test_session_corruption_raises_roundtable_state_corruption_error(self) -> None:
         from codex_roundtable.errors import RoundtableStateCorruptionError
         from codex_roundtable.session_store import load_session
