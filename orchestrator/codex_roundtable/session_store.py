@@ -113,9 +113,11 @@ def load_session(path: Path) -> RoundtableSession:
 
 
 def save_run_artifact(path: Path, artifact: RoundtableRunArtifact) -> None:
-    artifact.json_path = str(path)
+    canonical_path = str(path)
     payload = artifact.to_dict()
+    payload["json_path"] = canonical_path
     _atomic_write(path, payload)
+    artifact.json_path = canonical_path
 
 
 def load_run_artifact(path: Path) -> RoundtableRunArtifact:

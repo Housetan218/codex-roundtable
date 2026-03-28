@@ -261,3 +261,47 @@ class SessionStoreTest(unittest.TestCase):
                 with self.assertRaises(OSError):
                     save_session(path, session)
             self.assertEqual(path.read_text(encoding="utf-8"), '{"sentinel":"old"}')
+
+    def test_save_run_artifact_leaves_destination_and_memory_unchanged_when_temp_write_fails(
+        self,
+    ) -> None:
+        from codex_roundtable.models import RoundtableRunArtifact
+        from codex_roundtable.session_store import save_run_artifact
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "run.json"
+            path.write_text('{"sentinel":"old"}', encoding="utf-8")
+            artifact = RoundtableRunArtifact(
+                session_key="abc",
+                run_id="run-1",
+                created_at="2026-03-28T00:00:00Z",
+                markdown_path="/tmp/project/runs/run-1.md",
+                json_path="before-failed-save.json",
+            )
+            with mock.patch("pathlib.Path.write_text", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    save_run_artifact(path, artifact)
+            self.assertEqual(path.read_text(encoding="utf-8"), '{"sentinel":"old"}')
+            self.assertEqual(artifact.json_path, "before-failed-save.json")
+
+    def test_save_run_artifact_leaves_destination_and_memory_unchanged_when_replace_fails(
+        self,
+    ) -> None:
+        from codex_roundtable.models import RoundtableRunArtifact
+        from codex_roundtable.session_store import save_run_artifact
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "run.json"
+            path.write_text('{"sentinel":"old"}', encoding="utf-8")
+            artifact = RoundtableRunArtifact(
+                session_key="abc",
+                run_id="run-1",
+                created_at="2026-03-28T00:00:00Z",
+                markdown_path="/tmp/project/runs/run-1.md",
+                json_path="before-failed-save.json",
+            )
+            with mock.patch("pathlib.Path.replace", side_effect=OSError("replace failed")):
+                with self.assertRaises(OSError):
+                    save_run_artifact(path, artifact)
+            self.assertEqual(path.read_text(encoding="utf-8"), '{"sentinel":"old"}')
+            self.assertEqual(artifact.json_path, "before-failed-save.json")
