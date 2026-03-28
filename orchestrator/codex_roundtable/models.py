@@ -18,8 +18,20 @@ class RoundtableSession:
     workspace_root: str
     session_name: str
     created_at: str
-    last_used_at: str | None
+    last_used_at: str
     participant_bindings: list[ParticipantBinding] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(slots=True)
+class RoundtableRunArtifact:
+    session_key: str
+    run_id: str
+    created_at: str
+    markdown_path: str
+    json_path: str
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

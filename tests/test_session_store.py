@@ -1,0 +1,52 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+
+class SessionStoreTest(unittest.TestCase):
+    def test_session_state_roundtrip(self) -> None:
+        from codex_roundtable.models import RoundtableSession
+        from codex_roundtable.session_store import load_session, save_session
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "session.json"
+            state = RoundtableSession(
+                session_key="abc",
+                workspace_root="/tmp/project",
+                session_name="design",
+                created_at="2026-03-28T00:00:00Z",
+                last_used_at="2026-03-28T00:00:00Z",
+                participant_bindings=[],
+            )
+            save_session(path, state)
+            loaded = load_session(path)
+            self.assertEqual(loaded.session_key, "abc")
+
+    def test_run_artifact_roundtrip(self) -> None:
+        from codex_roundtable.models import RoundtableRunArtifact
+        from codex_roundtable.session_store import load_run_artifact, save_run_artifact
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "runs" / "run-1.json"
+            artifact = RoundtableRunArtifact(
+                session_key="abc",
+                run_id="run-1",
+                created_at="2026-03-28T00:00:00Z",
+                markdown_path="/tmp/project/runs/run-1.md",
+                json_path="/tmp/project/runs/run-1.json",
+            )
+            save_run_artifact(path, artifact)
+            loaded = load_run_artifact(path)
+            self.assertEqual(loaded.run_id, "run-1")
+            self.assertTrue(path.exists())
+
+    def test_session_corruption_raises_roundtable_state_corruption_error(self) -> None:
+        from codex_roundtable.errors import RoundtableStateCorruptionError
+        from codex_roundtable.session_store import load_session
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "session.json"
+            path.write_text("{not-json", encoding="utf-8")
+            with self.assertRaises(RoundtableStateCorruptionError):
+                load_session(path)
+
