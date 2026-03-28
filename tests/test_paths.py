@@ -20,7 +20,7 @@ class PathsTest(unittest.TestCase):
             ):
                 self.assertEqual(
                     roundtable_home(),
-                    Path(temp_dir) / ".codex" / "codex-roundtable",
+                    (Path(temp_dir) / ".codex" / "codex-roundtable").resolve(),
                 )
 
     def test_roundtable_home_honors_override_env(self) -> None:
@@ -40,6 +40,8 @@ class PathsTest(unittest.TestCase):
             logs_dir,
             roundtable_home,
             run_dir,
+            run_markdown_artifact_path,
+            run_json_artifact_path,
             run_log_path,
             runs_dir,
             session_dir,
@@ -72,10 +74,20 @@ class PathsTest(unittest.TestCase):
                     run_log_path("abc123", "run-1"),
                     home / "logs" / "runs" / "abc123" / "run-1.jsonl",
                 )
+                self.assertEqual(
+                    run_json_artifact_path("abc123", "run-1"),
+                    home / "runs" / "abc123" / "run-1.json",
+                )
+                self.assertEqual(
+                    run_markdown_artifact_path("abc123", "run-1"),
+                    home / "runs" / "abc123" / "run-1.md",
+                )
 
     def test_path_helpers_reject_unsafe_segments(self) -> None:
         from codex_roundtable.paths import (
             run_dir,
+            run_markdown_artifact_path,
+            run_json_artifact_path,
             run_log_path,
             session_dir,
             session_log_path,
@@ -91,6 +103,10 @@ class PathsTest(unittest.TestCase):
                 run_dir(value)
             with self.assertRaises(ValueError):
                 run_log_path("safe-session", value)
+            with self.assertRaises(ValueError):
+                run_json_artifact_path("safe-session", value)
+            with self.assertRaises(ValueError):
+                run_markdown_artifact_path("safe-session", value)
 
 
 class LoggingUtilsTest(unittest.TestCase):

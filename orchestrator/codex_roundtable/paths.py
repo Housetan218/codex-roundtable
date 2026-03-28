@@ -16,7 +16,7 @@ def roundtable_home() -> Path:
     override = os.environ.get("CODEX_ROUNDTABLE_HOME")
     if override:
         return Path(override).expanduser().resolve()
-    return Path.home() / ".codex" / "codex-roundtable"
+    return (Path.home() / ".codex" / "codex-roundtable").resolve()
 
 
 def sessions_dir() -> Path:
@@ -54,3 +54,15 @@ def run_log_path(session_key: str, run_id: str) -> Path:
     session_key = _validate_path_segment(session_key, "session_key")
     run_id = _validate_path_segment(run_id, "run_id")
     return logs_dir() / "runs" / session_key / f"{run_id}.jsonl"
+
+
+def run_json_artifact_path(session_key: str, run_id: str) -> Path:
+    session_key = _validate_path_segment(session_key, "session_key")
+    run_id = _validate_path_segment(run_id, "run_id")
+    return run_dir(session_key) / f"{run_id}.json"
+
+
+def run_markdown_artifact_path(session_key: str, run_id: str) -> Path:
+    session_key = _validate_path_segment(session_key, "session_key")
+    run_id = _validate_path_segment(run_id, "run_id")
+    return run_dir(session_key) / f"{run_id}.md"
