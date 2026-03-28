@@ -24,7 +24,7 @@ def _load_json(path: Path) -> dict[str, Any]:
     try:
         raw = path.read_text(encoding="utf-8")
         data = json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise RoundtableStateCorruptionError(f"Invalid JSON in state file: {path}") from exc
     if not isinstance(data, dict):
         raise RoundtableStateCorruptionError(f"Expected JSON object in state file: {path}")
