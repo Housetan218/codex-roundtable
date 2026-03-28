@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 class LockingTest(unittest.TestCase):
-    def test_same_session_conflict_returns_lock_error(self) -> None:
+    def test_lock_is_held_during_context_and_released_after_exit(self) -> None:
         from codex_roundtable.locking import LockConflictError, acquire_session_lock
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -15,8 +15,10 @@ class LockingTest(unittest.TestCase):
                 with self.assertRaises(LockConflictError):
                     with acquire_session_lock(lock_path):
                         pass
+            with acquire_session_lock(lock_path):
+                pass
 
-    def test_stale_lock_conflict_mentions_stale(self) -> None:
+    def test_long_held_lock_over_threshold_uses_advisory_wording(self) -> None:
         from codex_roundtable.locking import LockConflictError, acquire_session_lock
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -26,7 +28,10 @@ class LockingTest(unittest.TestCase):
 
             with lock_path.open("a+", encoding="utf-8") as holder:
                 fcntl.flock(holder.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                with self.assertRaisesRegex(LockConflictError, "stale"):
+                with self.assertRaisesRegex(
+                    LockConflictError,
+                    "may be stale",
+                ):
                     with acquire_session_lock(lock_path, stale_after_seconds=10):
                         pass
                 fcntl.flock(holder.fileno(), fcntl.LOCK_UN)

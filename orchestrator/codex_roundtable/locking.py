@@ -39,7 +39,9 @@ def acquire_session_lock(
             locked_at = _read_lock_timestamp(handle)
             if locked_at is not None and (now - locked_at) > stale_after_seconds:
                 raise LockConflictError(
-                    f"Session lock conflict for {path} (stale lock: age={now - locked_at}s)"
+                    "Session lock conflict for "
+                    f"{path} (lock age={now - locked_at}s exceeds stale_after_seconds="
+                    f"{stale_after_seconds}; holder may be stale)"
                 ) from exc
             raise LockConflictError(f"Session lock conflict for {path}") from exc
 
