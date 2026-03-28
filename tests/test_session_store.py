@@ -42,11 +42,20 @@ class SessionStoreTest(unittest.TestCase):
                 run_id="run-1",
                 created_at="2026-03-28T00:00:00Z",
                 markdown_path="/tmp/project/runs/run-1.md",
-                json_path="/tmp/project/runs/run-1.json",
+                json_path="contradicting-input-path.json",
             )
             save_run_artifact(path, artifact)
             loaded = load_run_artifact(path)
-            self.assertEqual(loaded.run_id, "run-1")
+            self.assertEqual(
+                loaded,
+                RoundtableRunArtifact(
+                    session_key="abc",
+                    run_id="run-1",
+                    created_at="2026-03-28T00:00:00Z",
+                    markdown_path="/tmp/project/runs/run-1.md",
+                    json_path=str(path),
+                ),
+            )
             self.assertTrue(path.exists())
 
     def test_session_state_roundtrip_with_nullable_last_used_at(self) -> None:
@@ -158,6 +167,37 @@ class SessionStoreTest(unittest.TestCase):
             )
             with self.assertRaises(RoundtableStateCorruptionError):
                 load_run_artifact(path)
+
+    def test_session_malformed_participant_binding_raises_state_corruption_error(
+        self,
+    ) -> None:
+        from codex_roundtable.errors import RoundtableStateCorruptionError
+        from codex_roundtable.session_store import load_session
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "session.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "session_key": "abc",
+                        "workspace_root": "/tmp/project",
+                        "session_name": "design",
+                        "created_at": "2026-03-28T00:00:00Z",
+                        "last_used_at": None,
+                        "participant_bindings": [
+                            {
+                                "participant_id": "claude",
+                                "thread_name": "thread-1",
+                                "last_used_at": None,
+                                "run_count": True,
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(RoundtableStateCorruptionError):
+                load_session(path)
 
     def test_save_session_leaves_destination_unchanged_when_temp_write_fails(self) -> None:
         from codex_roundtable.models import RoundtableSession
