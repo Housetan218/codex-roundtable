@@ -52,8 +52,8 @@ class ParticipantAdaptersTest(unittest.TestCase):
         completed = subprocess.CompletedProcess(
             args=["codex2claude"],
             returncode=0,
-            stdout="ok\n",
-            stderr="",
+            stdout=b"ok\n",
+            stderr=b"",
         )
         with (
             mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[1.0, 1.1]),
@@ -79,7 +79,7 @@ class ParticipantAdaptersTest(unittest.TestCase):
             ],
             capture_output=True,
             check=False,
-            text=True,
+            text=False,
             timeout=13,
         )
 
@@ -89,8 +89,8 @@ class ParticipantAdaptersTest(unittest.TestCase):
         completed = subprocess.CompletedProcess(
             args=["codex2opencode"],
             returncode=0,
-            stdout="ok\n",
-            stderr="",
+            stdout=b"ok\n",
+            stderr=b"",
         )
         with (
             mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[2.0, 2.1]),
@@ -114,7 +114,7 @@ class ParticipantAdaptersTest(unittest.TestCase):
             ],
             capture_output=True,
             check=False,
-            text=True,
+            text=False,
             timeout=7,
         )
 
@@ -145,8 +145,8 @@ class ParticipantAdaptersTest(unittest.TestCase):
         completed = subprocess.CompletedProcess(
             args=["claude", "reply"],
             returncode=0,
-            stdout="hello from claude\n",
-            stderr="",
+            stdout=b"hello from claude\n",
+            stderr=b"",
         )
         with (
             mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[10.0, 10.2]),
@@ -172,8 +172,8 @@ class ParticipantAdaptersTest(unittest.TestCase):
         completed = subprocess.CompletedProcess(
             args=["claude", "reply"],
             returncode=0,
-            stdout="\n  hello from claude  \n",
-            stderr="",
+            stdout=b"\n  hello from claude  \n",
+            stderr=b"",
         )
         with (
             mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[10.0, 10.2]),
@@ -243,8 +243,8 @@ class ParticipantAdaptersTest(unittest.TestCase):
         completed = subprocess.CompletedProcess(
             args=["opencode", "reply"],
             returncode=0,
-            stdout="   \n",
-            stderr="",
+            stdout=b"   \n",
+            stderr=b"",
         )
         with (
             mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[40.0, 40.05]),
@@ -270,8 +270,8 @@ class ParticipantAdaptersTest(unittest.TestCase):
         completed = subprocess.CompletedProcess(
             args=["codex2claude"],
             returncode=42,
-            stdout="ignored\n",
-            stderr="bridge failed\n",
+            stdout=b"ignored\n",
+            stderr=b"bridge failed\n",
         )
         with (
             mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[60.0, 60.01]),
@@ -295,8 +295,8 @@ class ParticipantAdaptersTest(unittest.TestCase):
         completed = subprocess.CompletedProcess(
             args=["codex2opencode"],
             returncode=9,
-            stdout="ignored\n",
-            stderr="   ",
+            stdout=b"ignored\n",
+            stderr=b"   ",
         )
         with (
             mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[70.0, 70.02]),
@@ -313,3 +313,50 @@ class ParticipantAdaptersTest(unittest.TestCase):
         self.assertEqual(result["status"], "error")
         self.assertIsNone(result["response"])
         self.assertEqual(result["error_detail"], "Participant exited with code 9")
+
+    def test_invoke_participant_undecodable_stdout_is_structured_error(self) -> None:
+        from codex_roundtable.participants import invoke_participant
+
+        completed = subprocess.CompletedProcess(
+            args=["codex2claude"],
+            returncode=0,
+            stdout=b"\xff",
+            stderr=b"",
+        )
+        with (
+            mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[80.0, 80.02]),
+            mock.patch("codex_roundtable.participants.subprocess.run", return_value=completed),
+        ):
+            result = invoke_participant(
+                participant_id="claude",
+                prompt="hi",
+                workspace_root="/tmp/workspace",
+                thread_name="thread-1",
+                timeout_seconds=5,
+            )
+
+        self.assertEqual(result["status"], "error")
+        self.assertIsNone(result["response"])
+        self.assertIn("undecodable", str(result["error_detail"]))
+
+    def test_invoke_participant_os_error_is_structured_error(self) -> None:
+        from codex_roundtable.participants import invoke_participant
+
+        with (
+            mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[90.0, 90.03]),
+            mock.patch(
+                "codex_roundtable.participants.subprocess.run",
+                side_effect=OSError("permission denied"),
+            ),
+        ):
+            result = invoke_participant(
+                participant_id="opencode",
+                prompt="hi",
+                workspace_root="/tmp/workspace",
+                thread_name="thread-1",
+                timeout_seconds=5,
+            )
+
+        self.assertEqual(result["status"], "error")
+        self.assertIsNone(result["response"])
+        self.assertIn("invocation failed", str(result["error_detail"]))

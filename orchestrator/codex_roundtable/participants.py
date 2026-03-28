@@ -68,7 +68,15 @@ def invoke_participant(
         }
 
     command_builder = metadata["command_builder"]
-    assert callable(command_builder)
+    if not callable(command_builder):
+        finished = time.monotonic()
+        return {
+            "participant_id": participant_id,
+            "status": "error",
+            "response": None,
+            "duration_ms": _duration_ms(started, finished),
+            "error_detail": f"Invalid participant configuration for: {participant_id}",
+        }
     effective_thread_name = thread_name if metadata["supports_threads"] else None
     command = command_builder(prompt, workspace_root, effective_thread_name)
 
@@ -77,7 +85,7 @@ def invoke_participant(
             command,
             capture_output=True,
             check=False,
-            text=True,
+            text=False,
             timeout=timeout_seconds,
         )
     except subprocess.TimeoutExpired:
@@ -110,7 +118,11 @@ def invoke_participant(
 
     finished = time.monotonic()
     if completed.returncode != 0:
-        detail = completed.stderr.strip()
+        stderr, stderr_error = _decode_output(completed.stderr, "stderr")
+        if stderr_error is not None:
+            detail = stderr_error
+        else:
+            detail = stderr.strip()
         if not detail:
             detail = f"Participant exited with code {completed.returncode}"
         return {
@@ -121,7 +133,15 @@ def invoke_participant(
             "error_detail": detail,
         }
 
-    response = completed.stdout
+    response, stdout_error = _decode_output(completed.stdout, "stdout")
+    if stdout_error is not None:
+        return {
+            "participant_id": participant_id,
+            "status": "error",
+            "response": None,
+            "duration_ms": _duration_ms(started, finished),
+            "error_detail": stdout_error,
+        }
     if not response.strip():
         return {
             "participant_id": participant_id,
@@ -142,3 +162,12 @@ def invoke_participant(
 
 def _duration_ms(started: float, finished: float) -> int:
     return max(0, int(round((finished - started) * 1000)))
+
+
+def _decode_output(value: str | bytes, label: str) -> tuple[str, str | None]:
+    if isinstance(value, str):
+        return value, None
+    try:
+        return value.decode("utf-8"), None
+    except UnicodeDecodeError:
+        return "", f"Participant returned malformed output (undecodable {label})"
