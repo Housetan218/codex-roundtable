@@ -162,9 +162,33 @@ class ParticipantAdaptersTest(unittest.TestCase):
 
         self.assertEqual(result["participant_id"], "claude")
         self.assertEqual(result["status"], "success")
-        self.assertEqual(result["response"], "hello from claude")
+        self.assertEqual(result["response"], "hello from claude\n")
         self.assertEqual(result["duration_ms"], 200)
         self.assertIsNone(result["error_detail"])
+
+    def test_invoke_participant_success_preserves_raw_stdout(self) -> None:
+        from codex_roundtable.participants import invoke_participant
+
+        completed = subprocess.CompletedProcess(
+            args=["claude", "reply"],
+            returncode=0,
+            stdout="\n  hello from claude  \n",
+            stderr="",
+        )
+        with (
+            mock.patch("codex_roundtable.participants.time.monotonic", side_effect=[10.0, 10.2]),
+            mock.patch("codex_roundtable.participants.subprocess.run", return_value=completed),
+        ):
+            result = invoke_participant(
+                participant_id="claude",
+                prompt="hi",
+                workspace_root="/tmp/workspace",
+                thread_name="thread-1",
+                timeout_seconds=30,
+            )
+
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["response"], "\n  hello from claude  \n")
 
     def test_invoke_participant_timeout(self) -> None:
         from codex_roundtable.participants import invoke_participant

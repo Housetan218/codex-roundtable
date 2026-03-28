@@ -121,8 +121,8 @@ def invoke_participant(
             "error_detail": detail,
         }
 
-    response = completed.stdout.strip()
-    if not response:
+    response = completed.stdout
+    if not response.strip():
         return {
             "participant_id": participant_id,
             "status": "error",
