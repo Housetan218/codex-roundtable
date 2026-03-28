@@ -41,7 +41,8 @@ class PackageMetadataTest(unittest.TestCase):
                 sys.path.pop(0)
             self.assertIsInstance(result, int)
 
-    def test_module_entrypoint_smoke(self) -> None:
+    def test_source_tree_module_entrypoint_smoke_with_pythonpath(self) -> None:
+        """Source-tree smoke contract: requires PYTHONPATH=<absolute orchestrator path>."""
         root = pathlib.Path(__file__).resolve().parents[1]
         env = os.environ.copy()
         existing = env.get("PYTHONPATH")
@@ -68,6 +69,7 @@ class PackageMetadataTest(unittest.TestCase):
         )
 
     def test_editable_install_entrypoint_smoke(self) -> None:
+        """Installed contract: editable install exposes both module and console-script paths."""
         root = pathlib.Path(__file__).resolve().parents[1]
         egg_info_dir = root / "orchestrator" / "codex_roundtable.egg-info"
 
