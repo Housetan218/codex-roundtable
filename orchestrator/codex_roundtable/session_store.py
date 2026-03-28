@@ -31,6 +31,28 @@ def _load_json(path: Path) -> dict[str, Any]:
     return data
 
 
+def _require_str(value: Any, field_name: str, path: Path) -> str:
+    if not isinstance(value, str):
+        raise RoundtableStateCorruptionError(
+            f"{field_name} must be a string in state file: {path}"
+        )
+    return value
+
+
+def _require_optional_str(value: Any, field_name: str, path: Path) -> str | None:
+    if value is None:
+        return None
+    return _require_str(value, field_name, path)
+
+
+def _require_int(value: Any, field_name: str, path: Path) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise RoundtableStateCorruptionError(
+            f"{field_name} must be an integer in state file: {path}"
+        )
+    return value
+
+
 def _parse_participant_bindings(
     value: Any,
     path: Path,
@@ -48,10 +70,16 @@ def _parse_participant_bindings(
         try:
             parsed.append(
                 ParticipantBinding(
-                    participant_id=item["participant_id"],
-                    thread_name=item["thread_name"],
-                    last_used_at=item["last_used_at"],
-                    run_count=item.get("run_count", 0),
+                    participant_id=_require_str(
+                        item["participant_id"], "participant_id", path
+                    ),
+                    thread_name=_require_optional_str(
+                        item["thread_name"], "thread_name", path
+                    ),
+                    last_used_at=_require_optional_str(
+                        item["last_used_at"], "last_used_at", path
+                    ),
+                    run_count=_require_int(item.get("run_count", 0), "run_count", path),
                 )
             )
         except (KeyError, TypeError) as exc:
@@ -73,11 +101,11 @@ def load_session(path: Path) -> RoundtableSession:
             path,
         )
         return RoundtableSession(
-            session_key=data["session_key"],
-            workspace_root=data["workspace_root"],
-            session_name=data["session_name"],
-            created_at=data["created_at"],
-            last_used_at=data["last_used_at"],
+            session_key=_require_str(data["session_key"], "session_key", path),
+            workspace_root=_require_str(data["workspace_root"], "workspace_root", path),
+            session_name=_require_str(data["session_name"], "session_name", path),
+            created_at=_require_str(data["created_at"], "created_at", path),
+            last_used_at=_require_str(data["last_used_at"], "last_used_at", path),
             participant_bindings=participant_bindings,
         )
     except (KeyError, TypeError) as exc:
@@ -92,11 +120,11 @@ def load_run_artifact(path: Path) -> RoundtableRunArtifact:
     data = _load_json(path)
     try:
         return RoundtableRunArtifact(
-            session_key=data["session_key"],
-            run_id=data["run_id"],
-            created_at=data["created_at"],
-            markdown_path=data["markdown_path"],
-            json_path=data["json_path"],
+            session_key=_require_str(data["session_key"], "session_key", path),
+            run_id=_require_str(data["run_id"], "run_id", path),
+            created_at=_require_str(data["created_at"], "created_at", path),
+            markdown_path=_require_str(data["markdown_path"], "markdown_path", path),
+            json_path=_require_str(data["json_path"], "json_path", path),
         )
     except (KeyError, TypeError) as exc:
         raise RoundtableStateCorruptionError(
