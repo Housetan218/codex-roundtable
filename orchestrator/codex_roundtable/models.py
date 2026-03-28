@@ -13,10 +13,13 @@ class ParticipantBinding:
 
 
 @dataclass(slots=True)
-class SessionState:
-    session_id: str
-    participants: list[ParticipantBinding] = field(default_factory=list)
-    metadata: dict[str, Any] = field(default_factory=dict)
+class RoundtableSession:
+    session_key: str
+    workspace_root: str
+    session_name: str
+    created_at: str
+    last_used_at: str | None
+    participant_bindings: list[ParticipantBinding] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

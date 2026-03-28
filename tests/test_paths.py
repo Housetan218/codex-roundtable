@@ -1,6 +1,8 @@
 import os
+import json
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -31,3 +33,146 @@ class PathsTest(unittest.TestCase):
                 clear=False,
             ):
                 self.assertEqual(roundtable_home(), override.resolve())
+
+    def test_roundtable_layout_helpers(self) -> None:
+        from codex_roundtable.paths import (
+            logs_dir,
+            roundtable_home,
+            run_log_path,
+            runs_dir,
+            session_log_path,
+            session_state_path,
+            sessions_dir,
+        )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with mock.patch.dict(
+                os.environ,
+                {"CODEX_ROUNDTABLE_HOME": str(Path(temp_dir) / "state-root")},
+                clear=False,
+            ):
+                home = roundtable_home()
+                self.assertEqual(sessions_dir(), home / "sessions")
+                self.assertEqual(runs_dir(), home / "runs")
+                self.assertEqual(logs_dir(), home / "logs")
+                self.assertEqual(
+                    session_state_path("abc123"),
+                    home / "sessions" / "abc123" / "session.json",
+                )
+                self.assertEqual(
+                    session_log_path("abc123"),
+                    home / "logs" / "sessions" / "abc123.jsonl",
+                )
+                self.assertEqual(
+                    run_log_path("abc123", "run-1"),
+                    home / "logs" / "runs" / "abc123" / "run-1.jsonl",
+                )
+
+
+class LoggingUtilsTest(unittest.TestCase):
+    def test_append_jsonl_writes_exactly_one_line_per_event(self) -> None:
+        from codex_roundtable.logging_utils import append_jsonl
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            log_path = Path(temp_dir) / "logs" / "events.jsonl"
+            event = {"event": "started", "seq": 1}
+
+            real_write = os.write
+            with mock.patch(
+                "codex_roundtable.logging_utils.os.write",
+                autospec=True,
+                side_effect=real_write,
+            ) as write_mock:
+                append_jsonl(log_path, event)
+
+            write_mock.assert_called_once()
+            _, payload = write_mock.call_args.args
+            self.assertIsInstance(payload, bytes)
+            self.assertTrue(payload.endswith(b"\n"))
+
+            lines = log_path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertEqual(json.loads(lines[0]), event)
+
+    def test_utc_now_is_zulu_iso8601(self) -> None:
+        from codex_roundtable.logging_utils import utc_now
+
+        timestamp = utc_now()
+        self.assertTrue(timestamp.endswith("Z"))
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        self.assertIsNotNone(parsed.tzinfo)
+
+
+class ModelsAndErrorsTest(unittest.TestCase):
+    def test_roundtable_session_to_dict_is_typed(self) -> None:
+        from codex_roundtable.models import ParticipantBinding, RoundtableSession
+
+        session = RoundtableSession(
+            session_key="session-key",
+            workspace_root="/tmp/workspace",
+            session_name="default",
+            created_at="2026-03-28T00:00:00Z",
+            last_used_at=None,
+            participant_bindings=[
+                ParticipantBinding(
+                    participant_id="p1",
+                    thread_name=None,
+                    last_used_at=None,
+                    run_count=1,
+                )
+            ],
+        )
+
+        self.assertEqual(
+            session.to_dict(),
+            {
+                "session_key": "session-key",
+                "workspace_root": "/tmp/workspace",
+                "session_name": "default",
+                "created_at": "2026-03-28T00:00:00Z",
+                "last_used_at": None,
+                "participant_bindings": [
+                    {
+                        "participant_id": "p1",
+                        "thread_name": None,
+                        "last_used_at": None,
+                        "run_count": 1,
+                    }
+                ],
+            },
+        )
+
+    def test_exit_code_mapping(self) -> None:
+        from codex_roundtable.errors import (
+            EXIT_ALL_PARTICIPANTS_FAILED,
+            EXIT_INVALID_ARGUMENTS,
+            EXIT_LOCK_CONFLICT,
+            EXIT_RUNTIME_ERROR,
+            EXIT_STATE_CORRUPTION,
+            EXIT_TIMEOUT,
+            RoundtableAllParticipantsFailedError,
+            RoundtableInvalidArgumentsError,
+            RoundtableLockConflictError,
+            RoundtableStateCorruptionError,
+            RoundtableTimeoutError,
+            exit_code_for_error,
+        )
+
+        self.assertEqual(exit_code_for_error(RoundtableTimeoutError()), EXIT_TIMEOUT)
+        self.assertEqual(
+            exit_code_for_error(RoundtableLockConflictError()),
+            EXIT_LOCK_CONFLICT,
+        )
+        self.assertEqual(
+            exit_code_for_error(RoundtableInvalidArgumentsError()),
+            EXIT_INVALID_ARGUMENTS,
+        )
+        self.assertEqual(
+            exit_code_for_error(RoundtableStateCorruptionError()),
+            EXIT_STATE_CORRUPTION,
+        )
+        self.assertEqual(
+            exit_code_for_error(RoundtableAllParticipantsFailedError()),
+            EXIT_ALL_PARTICIPANTS_FAILED,
+        )
+        self.assertEqual(exit_code_for_error(Exception("boom")), EXIT_RUNTIME_ERROR)
