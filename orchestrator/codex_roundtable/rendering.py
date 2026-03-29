@@ -91,7 +91,7 @@ def render_artifact_stdout_summary(artifact: dict[str, Any]) -> str:
     status = _string_field(artifact, "status", fallback="unknown")
     round_count = len(_rounds(artifact))
     stop_reason = _optional_string_field(artifact, "stop_reason")
-    responses = _responses(artifact)
+    responses = _summary_responses(artifact)
     status_counts = Counter(_string_field(item, "status", fallback="unknown") for item in responses)
     prefix = f"topic={topic} status={status} rounds={round_count}"
     if stop_reason is not None:
@@ -161,11 +161,29 @@ def _responses(artifact: dict[str, Any]) -> list[dict[str, Any]]:
     return responses
 
 
+def _summary_responses(artifact: dict[str, Any]) -> list[dict[str, Any]]:
+    rounds = _rounds(artifact)
+    for round_payload in reversed(rounds):
+        responses = _round_responses(round_payload)
+        if any(_string_field(item, "status", fallback="unknown") == "success" for item in responses):
+            return responses
+    if rounds:
+        return _round_responses(rounds[-1])
+    return _responses(artifact)
+
+
 def _rounds(artifact: dict[str, Any]) -> list[dict[str, Any]]:
     rounds = artifact.get("rounds")
     if not isinstance(rounds, list):
         return []
     return [round_payload for round_payload in rounds if isinstance(round_payload, dict)]
+
+
+def _round_responses(round_payload: dict[str, Any]) -> list[dict[str, Any]]:
+    round_responses = round_payload.get("responses")
+    if not isinstance(round_responses, list):
+        return []
+    return [item for item in round_responses if isinstance(item, dict)]
 
 
 def _render_list(value: Any) -> list[str]:

@@ -193,3 +193,46 @@ class RenderingTest(unittest.TestCase):
         self.assertIn("status=failed", summary)
         self.assertIn("rounds=1", summary)
         self.assertIn("No participant succeeded", summary)
+
+    def test_render_artifact_stdout_summary_uses_latest_successful_round_counts(self) -> None:
+        from codex_roundtable.rendering import render_artifact_stdout_summary
+
+        artifact = {
+            "topic": "Should we split the API package?",
+            "status": "degraded",
+            "stop_reason": "follow_up_complete",
+            "participants": ["claude", "opencode"],
+            "rounds": [
+                {
+                    "round_index": 1,
+                    "prompt_role": "initial",
+                    "responses": [
+                        {"participant_id": "claude", "status": "success", "response": "Initial A"},
+                        {"participant_id": "opencode", "status": "success", "response": "Initial B"},
+                    ],
+                },
+                {
+                    "round_index": 2,
+                    "prompt_role": "follow_up",
+                    "responses": [
+                        {"participant_id": "claude", "status": "success", "response": "Follow-up A"},
+                        {"participant_id": "opencode", "status": "error", "response": ""},
+                    ],
+                },
+            ],
+            "synthesis": {
+                "consensus": [],
+                "disagreements": [],
+                "risks": [],
+                "recommendation": "Use the follow-up answer.",
+                "confidence": "low",
+            },
+        }
+
+        summary = render_artifact_stdout_summary(artifact)
+
+        self.assertIn("rounds=2", summary)
+        self.assertIn("stop_reason=follow_up_complete", summary)
+        self.assertIn("success=1", summary)
+        self.assertIn("error=1", summary)
+        self.assertNotIn("success=3", summary)

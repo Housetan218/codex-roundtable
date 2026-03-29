@@ -41,6 +41,7 @@ python3 -m unittest tests.test_real_roundtable_smoke -v
 ```bash
 codex-roundtable doctor
 codex-roundtable discuss --topic "Reply with one recommendation." --workspace "$PWD" --session smoke
+codex-roundtable discuss --topic "Give separate recommendations and follow up once if needed." --workspace "$PWD" --session smoke-follow-up --follow-up-once
 codex-roundtable status --workspace "$PWD" --session smoke
 ```
 
@@ -49,6 +50,11 @@ Artifact inspection:
 ```bash
 codex-roundtable show --run-id <run-id> --format json
 codex-roundtable show --run-id <run-id> --format markdown
+
+# v2.1 smoke checks should confirm:
+# version=2.1
+# follow_up_enabled=true|false
+# stop_reason=<round_one_complete|follow_up_not_needed|follow_up_complete|follow_up_failed|all_participants_failed>
 ```
 
 Session cleanup:
@@ -61,7 +67,8 @@ codex-roundtable gc --max-age-days 30
 ## Debug Paths
 
 - CLI dispatch: `orchestrator/codex_roundtable/cli.py`
-- One-round orchestration: `orchestrator/codex_roundtable/orchestrator.py`
+- One-round plus optional second-round orchestration:
+  `orchestrator/codex_roundtable/orchestrator.py`
 - Bridge command construction and subprocess normalization:
   `orchestrator/codex_roundtable/participants.py`
 - Prompt and synthesis behavior: `orchestrator/codex_roundtable/moderator.py`
