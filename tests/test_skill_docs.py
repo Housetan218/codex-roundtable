@@ -10,6 +10,7 @@ class SkillDocsTest(unittest.TestCase):
         self.assertIn("codex-roundtable doctor", readme)
         self.assertIn("--follow-up-once", readme)
         self.assertIn("single-participant", readme)
+        self.assertIn("~/.codex/skills/codex-roundtable", readme)
 
     def test_skill_doc_is_thin_cli_router(self) -> None:
         root = pathlib.Path(__file__).resolve().parents[1]

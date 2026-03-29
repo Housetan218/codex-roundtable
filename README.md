@@ -33,6 +33,19 @@ Source-tree execution without installation is also supported:
 PYTHONPATH=orchestrator python3 -m codex_roundtable --help
 ```
 
+## Install Skill Locally
+
+If you want Codex to route explicit multi-participant requests into this CLI, install the skill
+into your local Codex skill directory:
+
+```bash
+mkdir -p ~/.codex/skills
+ln -sfn "$PWD/skills/codex-roundtable" ~/.codex/skills/codex-roundtable
+```
+
+After installing or updating the skill, start a fresh Codex session so the new trigger rules are
+picked up.
+
 ## Quick Start
 
 ```bash
