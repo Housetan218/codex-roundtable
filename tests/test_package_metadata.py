@@ -20,7 +20,7 @@ class PackageMetadataTest(unittest.TestCase):
         self.assertEqual(data["project"]["requires-python"], ">=3.11")
         self.assertEqual(script_target, "codex_roundtable.cli:main")
 
-        self.assertEqual(project["version"], "0.1.0")
+        self.assertEqual(project["version"], "0.2.0")
         with self.subTest("version matches package version module"):
             sys.path.insert(0, str(root / "orchestrator"))
             try:

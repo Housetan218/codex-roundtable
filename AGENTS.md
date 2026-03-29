@@ -11,9 +11,9 @@ This repository ships a standalone orchestration CLI. Keep behavior explicit, au
 
 ## Core Invariants
 
-- Single round only (`discuss` runs exactly one round).
+- One initial round always runs; one optional second round may run when `--follow-up-once` is set.
 - Fixed moderator: Codex.
-- Supported participants in v1: `claude`, `opencode`.
+- Supported participants in v2.1: `claude`, `opencode`.
 - Participant integration stays at bridge CLI boundary (`codex2claude`, `codex2opencode`).
 - Synthesis must remain conservative and attributable (no opaque semantic fusion).
 - Session continuity is keyed by `(workspace, session)` and protected by per-session file locks.
@@ -31,6 +31,7 @@ python3 -m pip install -e .
 # Primary CLI flows
 codex-roundtable doctor
 codex-roundtable discuss --topic "..." --workspace "$PWD" --session design --timeout 60
+codex-roundtable discuss --topic "..." --workspace "$PWD" --session design --timeout 60 --follow-up-once
 codex-roundtable status --workspace "$PWD" --session design
 codex-roundtable show --run-id run-... --format json
 codex-roundtable forget --workspace "$PWD" --session design
@@ -58,7 +59,7 @@ python3 -m twine check dist/*
 ## File Map
 
 - `orchestrator/codex_roundtable/cli.py`: parser and command handlers.
-- `orchestrator/codex_roundtable/orchestrator.py`: single-round execution flow.
+- `orchestrator/codex_roundtable/orchestrator.py`: one-round plus optional second-round flow.
 - `orchestrator/codex_roundtable/participants.py`: bridge command builders + subprocess adapter.
 - `orchestrator/codex_roundtable/moderator.py`: fixed prompts + conservative synthesis rules.
 - `orchestrator/codex_roundtable/diagnostics.py`: `doctor` payload assembly.

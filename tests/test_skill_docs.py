@@ -35,3 +35,12 @@ class SkillDocsTest(unittest.TestCase):
         self.assertIn("follow_up_once", architecture)
         self.assertIn("--follow-up-once", development)
         self.assertIn("version=2.1", development)
+
+    def test_agents_and_contributing_match_v21_behavior(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        agents = (root / "AGENTS.md").read_text(encoding="utf-8")
+        contributing = (root / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        self.assertIn("optional second round", agents)
+        self.assertIn("--follow-up-once", agents)
+        self.assertIn("v2.1", contributing)
+        self.assertIn("--follow-up-once", contributing)
