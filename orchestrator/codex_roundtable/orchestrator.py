@@ -1,4 +1,4 @@
-"""Single-round orchestration flow for codex-roundtable v1."""
+"""Discussion orchestration flow for codex-roundtable."""
 
 from __future__ import annotations
 
@@ -31,8 +31,9 @@ def run_discussion(
     session_name: str,
     participants: list[str] | None = None,
     timeout_seconds: int = 60,
+    follow_up_once: bool = False,
 ) -> dict[str, Any]:
-    """Run a single discussion round and persist artifact/session state."""
+    """Run one discussion round, with one optional bounded follow-up round."""
     workspace_path = Path(workspace).expanduser().resolve()
     if not workspace_path.exists():
         raise RoundtableInvalidArgumentsError(f"workspace does not exist: {workspace}")
@@ -62,19 +63,21 @@ def run_discussion(
                 participant_id
             ) else None
 
-        responses = _invoke_participants_parallel(
+        round_one_responses = _invoke_participants_parallel(
             participant_ids=participant_ids,
             prompts=prompts,
             workspace_root=workspace_root,
             thread_names=thread_names,
             timeout_seconds=timeout_seconds,
         )
-        successful = [item for item in responses if item.get("status") == "success"]
+        round_one_successful = [
+            item for item in round_one_responses if item.get("status") == "success"
+        ]
 
         json_path = paths.run_json_artifact_path(session_key, run_id)
         markdown_path = paths.run_markdown_artifact_path(session_key, run_id)
         artifact: dict[str, Any] = {
-            "version": "1.0",
+            "version": "2.1",
             "session_key": session_key,
             "session_name": session_name,
             "workspace_root": workspace_root,
@@ -84,24 +87,80 @@ def run_discussion(
             "created_at": started_at,
             "started_at": started_at,
             "participants": participant_ids,
+            "follow_up_enabled": follow_up_once,
+            "follow_up_reason": None,
+            "stop_reason": "round_one_complete",
             "rounds": [
                 {
                     "round_index": 1,
-                    "responses": responses,
+                    "prompt_role": "initial",
+                    "responses": round_one_responses,
                 }
             ],
             "json_path": str(json_path),
             "markdown_path": str(markdown_path),
         }
 
-        if successful:
-            artifact["status"] = "ok" if len(successful) == len(responses) else "degraded"
-            artifact["synthesis"] = moderator.synthesize_successful_responses(successful)
-        else:
+        if not round_one_successful:
             artifact["status"] = "failed"
-        artifact["metadata"] = {
-            "degraded": artifact["status"] != "ok",
-        }
+            artifact["stop_reason"] = "all_participants_failed"
+        else:
+            synthesis_payloads = round_one_successful
+            artifact["status"] = (
+                "ok" if len(round_one_successful) == len(round_one_responses) else "degraded"
+            )
+            if follow_up_once:
+                follow_up_reason = moderator.derive_follow_up_reason(round_one_successful)
+                artifact["follow_up_reason"] = follow_up_reason
+                if follow_up_reason is None:
+                    artifact["stop_reason"] = "follow_up_not_needed"
+                else:
+                    follow_up_prompt = moderator.build_follow_up_prompt(topic, round_one_successful)
+                    follow_up_participant_ids = [
+                        str(item["participant_id"]) for item in round_one_successful
+                    ]
+                    if follow_up_prompt is None:
+                        artifact["stop_reason"] = "follow_up_not_needed"
+                    else:
+                        follow_up_responses = _invoke_participants_parallel(
+                            participant_ids=follow_up_participant_ids,
+                            prompts={
+                                participant_id: follow_up_prompt
+                                for participant_id in follow_up_participant_ids
+                            },
+                            workspace_root=workspace_root,
+                            thread_names={
+                                participant_id: thread_names.get(participant_id)
+                                for participant_id in follow_up_participant_ids
+                            },
+                            timeout_seconds=timeout_seconds,
+                        )
+                        artifact["rounds"].append(
+                            {
+                                "round_index": 2,
+                                "prompt_role": "follow_up",
+                                "responses": follow_up_responses,
+                            }
+                        )
+                        follow_up_successful = [
+                            item for item in follow_up_responses if item.get("status") == "success"
+                        ]
+                        if follow_up_successful:
+                            synthesis_payloads = follow_up_successful
+                            artifact["stop_reason"] = "follow_up_complete"
+                            artifact["status"] = (
+                                "ok"
+                                if len(round_one_successful) == len(round_one_responses)
+                                and len(follow_up_successful) == len(follow_up_responses)
+                                else "degraded"
+                            )
+                        else:
+                            artifact["stop_reason"] = "follow_up_failed"
+                            artifact["status"] = "degraded"
+
+            artifact["synthesis"] = moderator.synthesize_successful_responses(synthesis_payloads)
+
+        artifact["metadata"] = {"degraded": artifact["status"] != "ok"}
 
         finished_at = utc_now()
         artifact["ended_at"] = finished_at
@@ -133,7 +192,7 @@ def run_discussion(
             },
         )
 
-        if not successful:
+        if not round_one_successful:
             raise RoundtableAllParticipantsFailedError(
                 "All requested participants failed for this discussion run"
             )
