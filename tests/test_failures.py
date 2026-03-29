@@ -236,3 +236,47 @@ class FailuresTest(unittest.TestCase):
                             session_name="all-failed-follow-up",
                             follow_up_once=True,
                         )
+
+    def test_run_discussion_partial_success_follow_up_not_needed_stops_after_one_round(self) -> None:
+        from codex_roundtable.orchestrator import run_discussion
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            state_root = Path(temp_dir) / "state"
+            with mock.patch.dict(
+                os.environ,
+                {"CODEX_ROUNDTABLE_HOME": str(state_root)},
+                clear=False,
+            ):
+                with mock.patch(
+                    "codex_roundtable.participants.invoke_participant",
+                    side_effect=[
+                        {
+                            "participant_id": "claude",
+                            "status": "success",
+                            "response": "Recommend the additive API path because it minimizes migration risk.",
+                            "duration_ms": 9,
+                            "error_detail": None,
+                        },
+                        {
+                            "participant_id": "opencode",
+                            "status": "error",
+                            "response": None,
+                            "duration_ms": 10,
+                            "error_detail": "opencode failed",
+                        },
+                    ],
+                ) as invoke_mock:
+                    artifact = run_discussion(
+                        topic="topic",
+                        workspace=temp_dir,
+                        session_name="partial-success-no-follow-up",
+                        follow_up_once=True,
+                    )
+
+        self.assertEqual(invoke_mock.call_count, 2)
+        self.assertEqual(artifact["status"], "degraded")
+        self.assertTrue(artifact["follow_up_enabled"])
+        self.assertIsNone(artifact["follow_up_reason"])
+        self.assertEqual(artifact["stop_reason"], "follow_up_not_needed")
+        self.assertEqual(len(artifact["rounds"]), 1)
+        self.assertEqual(artifact["rounds"][0]["prompt_role"], "initial")

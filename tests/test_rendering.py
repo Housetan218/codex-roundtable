@@ -2,16 +2,18 @@ import unittest
 
 
 class RenderingTest(unittest.TestCase):
-    def test_render_artifact_markdown_includes_synthesis_sections(self) -> None:
+    def test_render_artifact_markdown_includes_round_sections_and_stop_reason(self) -> None:
         from codex_roundtable.rendering import render_artifact_markdown
 
         artifact = {
             "topic": "Should we split the API package?",
             "status": "ok",
+            "stop_reason": "follow_up_complete",
             "participants": ["claude", "opencode"],
             "rounds": [
                 {
                     "round_index": 1,
+                    "prompt_role": "initial",
                     "responses": [
                         {
                             "participant_id": "claude",
@@ -22,6 +24,22 @@ class RenderingTest(unittest.TestCase):
                             "participant_id": "opencode",
                             "status": "success",
                             "response": "Stage rollout and monitor migration blast radius.",
+                        },
+                    ],
+                },
+                {
+                    "round_index": 2,
+                    "prompt_role": "follow_up",
+                    "responses": [
+                        {
+                            "participant_id": "claude",
+                            "status": "success",
+                            "response": "Keep the split deferred unless launch scope shrinks.",
+                        },
+                        {
+                            "participant_id": "opencode",
+                            "status": "success",
+                            "response": "Split now only if migration owners are assigned this week.",
                         },
                     ],
                 }
@@ -39,10 +57,15 @@ class RenderingTest(unittest.TestCase):
 
         self.assertIn("# Codex Roundtable Artifact", markdown)
         self.assertIn("**Topic:** Should we split the API package?", markdown)
+        self.assertIn("**Stop Reason:** follow_up_complete", markdown)
         self.assertIn("- claude", markdown)
         self.assertIn("- opencode", markdown)
+        self.assertIn("## Round 1 (initial)", markdown)
+        self.assertIn("## Round 2 (follow_up)", markdown)
         self.assertIn("### claude", markdown)
         self.assertIn("### opencode", markdown)
+        self.assertIn("Keep the split deferred unless launch scope shrinks.", markdown)
+        self.assertIn("Split now only if migration owners are assigned this week.", markdown)
         self.assertIn("## Consensus", markdown)
         self.assertIn("## Disagreements", markdown)
         self.assertIn("Proceed with split after adding telemetry gates.", markdown)
@@ -80,12 +103,43 @@ class RenderingTest(unittest.TestCase):
         self.assertIn("## Synthesis", markdown)
         self.assertIn("No synthesis was produced", markdown)
 
+    def test_render_artifact_markdown_handles_v1_artifact_without_follow_up_fields(self) -> None:
+        from codex_roundtable.rendering import render_artifact_markdown
+
+        artifact = {
+            "topic": "Legacy artifact",
+            "status": "degraded",
+            "participants": ["claude"],
+            "rounds": [
+                {
+                    "round_index": 1,
+                    "responses": [
+                        {"participant_id": "claude", "status": "success", "response": "Legacy response"}
+                    ],
+                }
+            ],
+            "synthesis": {
+                "consensus": [],
+                "disagreements": [],
+                "risks": [],
+                "recommendation": "Keep compatibility behavior.",
+                "confidence": "low",
+            },
+        }
+
+        markdown = render_artifact_markdown(artifact)
+
+        self.assertIn("## Round 1", markdown)
+        self.assertNotIn("**Stop Reason:**", markdown)
+        self.assertIn("Legacy response", markdown)
+
     def test_render_artifact_stdout_summary_for_synthesized_artifact(self) -> None:
         from codex_roundtable.rendering import render_artifact_stdout_summary
 
         artifact = {
             "topic": "Should we split the API package?",
             "status": "degraded",
+            "stop_reason": "follow_up_not_needed",
             "participants": ["claude", "opencode"],
             "rounds": [
                 {
@@ -109,6 +163,8 @@ class RenderingTest(unittest.TestCase):
 
         self.assertIn("topic=Should we split the API package?", summary)
         self.assertIn("status=degraded", summary)
+        self.assertIn("rounds=1", summary)
+        self.assertIn("stop_reason=follow_up_not_needed", summary)
         self.assertIn("success=1", summary)
         self.assertIn("error=1", summary)
         self.assertIn("recommendation=Proceed with guardrails.", summary)
@@ -135,4 +191,5 @@ class RenderingTest(unittest.TestCase):
 
         self.assertIn("topic=Should we split the API package?", summary)
         self.assertIn("status=failed", summary)
+        self.assertIn("rounds=1", summary)
         self.assertIn("No participant succeeded", summary)

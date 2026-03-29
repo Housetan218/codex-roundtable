@@ -1,4 +1,4 @@
-"""CLI entrypoint and command dispatch for codex-roundtable v1."""
+"""CLI entrypoint and command dispatch for codex-roundtable."""
 
 from __future__ import annotations
 
@@ -76,6 +76,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
     )
     discuss.add_argument("--timeout", type=int, default=60)
+    discuss.add_argument("--follow-up-once", action="store_true")
 
     doctor = subparsers.add_parser("doctor", help="Run environment diagnostics.")
     doctor.add_argument("--workspace")
@@ -110,6 +111,7 @@ def _handle_discuss(args: argparse.Namespace) -> int:
         session_name=str(args.session),
         participants=_normalize_participants(args.participants),
         timeout_seconds=int(args.timeout),
+        follow_up_once=bool(args.follow_up_once),
     )
     summary = render_artifact_stdout_summary(artifact)
     _write_stdout(f"{summary}\n")

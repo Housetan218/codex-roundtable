@@ -8,8 +8,9 @@ def render_artifact_markdown(artifact: dict[str, Any]) -> str:
     """Render a run artifact dictionary into deterministic markdown."""
     topic = _string_field(artifact, "topic", fallback="(unknown topic)")
     status = _string_field(artifact, "status", fallback="unknown")
+    stop_reason = _optional_string_field(artifact, "stop_reason")
     participant_ids = _participant_ids(artifact)
-    responses = _responses(artifact)
+    rounds = _rounds(artifact)
     synthesis = artifact.get("synthesis")
 
     lines: list[str] = [
@@ -17,9 +18,11 @@ def render_artifact_markdown(artifact: dict[str, Any]) -> str:
         "",
         f"**Topic:** {topic}",
         f"**Status:** {status}",
-        "",
-        "## Participants",
     ]
+    if stop_reason is not None:
+        lines.append(f"**Stop Reason:** {stop_reason}")
+
+    lines.extend(["", "## Participants"])
     if participant_ids:
         for participant_id in participant_ids:
             lines.append(f"- {participant_id}")
@@ -27,13 +30,28 @@ def render_artifact_markdown(artifact: dict[str, Any]) -> str:
         lines.append("- None")
 
     lines.extend(["", "## Round Responses"])
-    if responses:
-        for response_payload in responses:
-            participant_id = _string_field(response_payload, "participant_id", fallback="unknown")
-            response = _string_field(response_payload, "response", fallback="(no response)")
-            if not response.strip():
-                response = "(no response)"
-            lines.extend([f"### {participant_id}", response, ""])
+    if rounds:
+        for round_payload in rounds:
+            round_index = _string_field(round_payload, "round_index", fallback="?")
+            prompt_role = _optional_string_field(round_payload, "prompt_role")
+            heading = f"## Round {round_index}"
+            if prompt_role is not None:
+                heading += f" ({prompt_role})"
+            lines.extend(["", heading])
+
+            round_responses = round_payload.get("responses")
+            if not isinstance(round_responses, list) or not round_responses:
+                lines.append("No participant responses available.")
+                continue
+
+            for response_payload in round_responses:
+                if not isinstance(response_payload, dict):
+                    continue
+                participant_id = _string_field(response_payload, "participant_id", fallback="unknown")
+                response = _string_field(response_payload, "response", fallback="(no response)")
+                if not response.strip():
+                    response = "(no response)"
+                lines.extend([f"### {participant_id}", response, ""])
     else:
         lines.extend(["No participant responses available.", ""])
 
@@ -71,12 +89,17 @@ def render_artifact_stdout_summary(artifact: dict[str, Any]) -> str:
     """Render a concise single-line stdout summary for a run artifact."""
     topic = _string_field(artifact, "topic", fallback="(unknown topic)")
     status = _string_field(artifact, "status", fallback="unknown")
+    round_count = len(_rounds(artifact))
+    stop_reason = _optional_string_field(artifact, "stop_reason")
     responses = _responses(artifact)
     status_counts = Counter(_string_field(item, "status", fallback="unknown") for item in responses)
+    prefix = f"topic={topic} status={status} rounds={round_count}"
+    if stop_reason is not None:
+        prefix += f" stop_reason={stop_reason}"
 
     if status == "failed":
         return (
-            f"topic={topic} status={status} "
+            f"{prefix} "
             f"No participant succeeded (success={status_counts.get('success', 0)})."
         )
 
@@ -90,8 +113,8 @@ def render_artifact_stdout_summary(artifact: dict[str, Any]) -> str:
 
     recommendation = _recommendation(artifact)
     if recommendation:
-        return f"topic={topic} status={status} {counts_fragment} recommendation={recommendation}"
-    return f"topic={topic} status={status} {counts_fragment}"
+        return f"{prefix} {counts_fragment} recommendation={recommendation}"
+    return f"{prefix} {counts_fragment}"
 
 
 def _participant_ids(artifact: dict[str, Any]) -> list[str]:
@@ -138,6 +161,13 @@ def _responses(artifact: dict[str, Any]) -> list[dict[str, Any]]:
     return responses
 
 
+def _rounds(artifact: dict[str, Any]) -> list[dict[str, Any]]:
+    rounds = artifact.get("rounds")
+    if not isinstance(rounds, list):
+        return []
+    return [round_payload for round_payload in rounds if isinstance(round_payload, dict)]
+
+
 def _render_list(value: Any) -> list[str]:
     if not isinstance(value, list) or not value:
         return ["- (none)"]
@@ -163,3 +193,11 @@ def _string_field(payload: dict[str, Any], key: str, fallback: str) -> str:
         return fallback
     rendered = str(value).strip()
     return rendered if rendered else fallback
+
+
+def _optional_string_field(payload: dict[str, Any], key: str) -> str | None:
+    value = payload.get(key)
+    if value is None:
+        return None
+    rendered = str(value).strip()
+    return rendered or None
